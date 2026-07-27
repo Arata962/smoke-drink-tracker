@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>カウント</title>
+<meta name="theme-color" content="#14181f">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="カウント">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c22; --panel2:#1e252d; --line:#2a333d;
+    --text:#eef2f6; --muted:#8a97a5;
+    --cig:#ffb454; --cig-dim:#5a4526;
+    --drink:#38bdf8; --drink-dim:#1e3a4a;
+    --danger:#ff6b6b;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    overscroll-behavior-y:none;
+  }
+  .app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+  header{
+    padding:calc(var(--safe-top) + 14px) 20px 10px; text-align:center;
+  }
+  header .date{font-size:14px;color:var(--muted);letter-spacing:.04em}
+  header .title{font-size:20px;font-weight:700;margin-top:2px}
+  main{flex:1;padding:8px 16px 96px;overflow-y:auto}
+  .view{display:none}
+  .view.active{display:block}
+
+  /* cards */
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    padding:20px;margin:12px 0;
+  }
+  .card .lbl{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted);font-weight:600}
+  .dot{width:10px;height:10px;border-radius:50%}
+  .dot.cig{background:var(--cig)} .dot.drink{background:var(--drink)}
+  .bignum{font-size:64px;font-weight:800;line-height:1;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  .unit{font-size:18px;color:var(--muted);font-weight:600;margin-left:6px}
+  .sub{font-size:13px;color:var(--muted);margin-top:2px}
+
+  .row{display:flex;gap:12px;margin-top:16px;align-items:center}
+  button{font-family:inherit;cursor:pointer;border:none;color:var(--text)}
+  .plus{
+    flex:1;height:64px;border-radius:16px;font-size:24px;font-weight:800;
+    background:var(--panel2);border:1px solid var(--line);
+  }
+  .plus.cig{background:var(--cig);color:#241a05}
+  .plus.drink{background:var(--drink);color:#04222f}
+  .plus:active{transform:scale(.97)}
+  .minus{
+    width:64px;height:64px;border-radius:16px;font-size:26px;font-weight:800;
+    background:var(--panel2);border:1px solid var(--line);color:var(--muted)
+  }
+  .minus:active{transform:scale(.97)}
+
+  .startbtn{
+    width:100%;height:64px;border-radius:16px;font-size:19px;font-weight:800;
+    background:var(--drink);color:#04222f;margin-top:14px
+  }
+  .startbtn:active{transform:scale(.98)}
+  .session-live{border-color:var(--drink);box-shadow:0 0 0 1px var(--drink) inset}
+  .live-tag{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+    color:var(--drink);background:var(--drink-dim);padding:4px 10px;border-radius:999px
+  }
+  .blink{width:8px;height:8px;border-radius:50%;background:var(--drink);animation:blink 1.4s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  .endbtn{
+    width:100%;height:52px;border-radius:14px;font-size:16px;font-weight:700;
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);margin-top:14px
+  }
+  .datefield{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-top:14px;font-size:14px;color:var(--muted)
+  }
+  input[type=date]{
+    font-family:inherit;font-size:15px;background:var(--panel2);color:var(--text);
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px
+  }
+
+  /* graph */
+  .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+  .seg button{flex:1;height:40px;border-radius:10px;font-size:15px;font-weight:700;background:transparent;color:var(--muted)}
+  .seg button.on{background:var(--panel2);color:var(--text)}
+  .navbar{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 4px}
+  .navbar button{background:var(--panel);border:1px solid var(--line);width:44px;height:40px;border-radius:12px;font-size:20px;color:var(--text)}
+  .navbar .period{font-size:16px;font-weight:700}
+  .chartcard{margin:14px 0}
+  .chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .chart-head .name{font-weight:700;display:flex;align-items:center;gap:8px}
+  .chart-head .tot{font-size:13px;color:var(--muted)}
+  .chart-head .tot b{color:var(--text);font-size:15px}
+  .delta{font-size:12px;font-weight:700;margin-left:8px}
+  .delta.up{color:var(--danger)} .delta.down{color:#4ade80} .delta.flat{color:var(--muted)}
+  svg{width:100%;display:block}
+  .empty{color:var(--muted);text-align:center;padding:40px 0;font-size:14px}
+
+  /* history / settings */
+  h2.sec{font-size:14px;color:var(--muted);margin:22px 4px 8px;font-weight:700;letter-spacing:.03em}
+  .list-row{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+  .list-row .grow{flex:1;min-width:0}
+  .list-row .d1{font-size:15px;font-weight:600}
+  .list-row .d2{font-size:12px;color:var(--muted)}
+  .stepper{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .stepper button{width:38px;height:38px;background:var(--panel2);font-size:20px;font-weight:700}
+  .stepper .v{min-width:40px;text-align:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+  .del{background:transparent;color:var(--danger);font-size:13px;font-weight:700;padding:8px}
+  .databtn{width:100%;height:48px;border-radius:12px;font-weight:700;background:var(--panel2);border:1px solid var(--line);color:var(--text);margin-top:10px}
+  .databtn.danger{color:var(--danger)}
+
+  /* bottom nav */
+  nav{
+    position:fixed;left:0;right:0;bottom:0;z-index:10;
+    background:rgba(15,18,22,.92);backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);
+    padding-bottom:var(--safe-bottom);
+    display:flex;max-width:520px;margin:0 auto;
+  }
+  nav button{flex:1;background:transparent;padding:10px 0 12px;font-size:11px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
+  nav button .ic{font-size:22px;line-height:1}
+  nav button.on{color:var(--text)}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:24px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="date" id="hdrDate"></div>
+    <div class="title" id="hdrTitle">カウント</div>
+  </header>
+
+  <main>
+    <!-- ============ COUNT ============ -->
+    <section id="view-count" class="view active">
+      <div class="card">
+        <div class="lbl"><span class="dot cig"></span>タバコ</div>
+        <div><span class="bignum" id="cigNum">0</span><span class="unit">本</span></div>
+        <div class="sub" id="cigSub"></div>
+        <div class="row">
+          <button class="minus" id="cigMinus">−</button>
+          <button class="plus cig" id="cigPlus">＋1本</button>
+        </div>
+      </div>
+
+      <div class="card" id="drinkCard">
+        <div class="lbl"><span class="dot drink"></span>お酒</div>
+        <div id="drinkBody"></div>
+      </div>
+    </section>
+
+    <!-- ============ GRAPH ============ -->
+    <section id="view-graph" class="view">
+      <div class="seg" id="segPeriod">
+        <button data-p="week" class="on">週</button>
+        <button data-p="month">月</button>
+        <button data-p="year">年</button>
+      </div>
+      <div class="navbar">
+        <button id="navPrev">‹</button>
+        <div class="period" id="periodLabel"></div>
+        <button id="navNext">›</button>
+      </div>
+      <div class="card chartcard" id="chartCig"></div>
+      <div class="card chartcard" id="chartDrink"></div>
+    </section>
+
+    <!-- ============ HISTORY / DATA ============ -->
+    <section id="view-history" class="view">
+      <h2 class="sec">飲み会の記録</h2>
+      <div id="sessionList"></div>
+      <h2 class="sec">タバコ（直近14日）</h2>
+      <div id="cigList"></div>
+      <h2 class="sec">データ</h2>
+      <button class="databtn" id="btnExport">バックアップを書き出す（JSON）</button>
+      <button class="databtn" id="btnImport">バックアップを読み込む</button>
+      <input type="file" id="fileImport" accept="application/json,.json" style="display:none">
+      <button class="databtn danger" id="btnReset">すべてのデータを消去</button>
+      <div class="hint">
+        ホーム画面に追加するとアプリのように使えます。<br>
+        データはこの端末内にのみ保存されます。
+      </div>
+    </section>
+  </main>
+
+  <nav id="nav">
+    <button data-v="count" class="on"><span class="ic">＋</span>カウント</button>
+    <button data-v="graph"><span class="ic">📊</span>グラフ</button>
+    <button data-v="history"><span class="ic">🗂</span>記録</button>
+  </nav>
+</div>
+
+<script>
+/* ---------------- storage ---------------- */
+const KEY='sdtracker_v1';
+const DEF={cigs:{}, sessions:[]};   // cigs: {"YYYY-MM-DD":n}, sessions:[{id,date,glasses,start,end}]
+let S=load();
+function load(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){return JSON.parse(JSON.stringify(DEF))}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+
+/* ---------------- date utils (local) ---------------- */
+function ymd(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),da=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${da}`;}
+function today(){return ymd(new Date());}
+function parseYmd(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function mondayOf(d){const x=new Date(d);const w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);x.setHours(0,0,0,0);return x;}
+const WD=['月','火','水','木','金','土','日'];
+function newId(){return 's'+Date.now().toString(36)+Math.floor(performance.now()).toString(36);}
+
+/* ---------------- data ops ---------------- */
+function cigCount(dstr){return S.cigs[dstr]||0;}
+function cigAdd(dstr,n){S.cigs[dstr]=Math.max(0,(S.cigs[dstr]||0)+n); if(S.cigs[dstr]===0) delete S.cigs[dstr]; save();}
+function activeSession(){return S.sessions.find(s=>s.end==null);}
+function drinkByDate(){const m={};for(const s of S.sessions){m[s.date]=(m[s.date]||0)+s.glasses;}return m;}
+
+/* ---------------- view switching ---------------- */
+const views={count:'カウント',graph:'グラフ',history:'記録'};
+let current='count';
+function setView(v){
+  current=v;
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('active',e.id==='view-'+v));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.getElementById('hdrTitle').textContent=views[v];
+  render();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+
+/* ---------------- COUNT view ---------------- */
+function renderCount(){
+  const t=today();
+  document.getElementById('cigNum').textContent=cigCount(t);
+  const wk=weekCigTotal();
+  document.getElementById('cigSub').textContent=`今週 ${wk} 本`;
+
+  const body=document.getElementById('drinkBody');
+  const card=document.getElementById('drinkCard');
+  const act=activeSession();
+  if(act){
+    card.classList.add('session-live');
+    body.innerHTML=`
+      <div style="margin:8px 0 4px"><span class="live-tag"><span class="blink"></span>飲み会中</span></div>
+      <div><span class="bignum">${act.glasses}</span><span class="unit">杯</span></div>
+      <div class="row">
+        <button class="minus" id="dMinus">−</button>
+        <button class="plus drink" id="dPlus">＋1杯</button>
+      </div>
+      <div class="datefield">
+        <span>この飲み会の日付</span>
+        <input type="date" id="dDate" value="${act.date}">
+      </div>
+      <button class="endbtn" id="dEnd">飲み会を終了する</button>`;
+    document.getElementById('dPlus').onclick=()=>{act.glasses++;save();renderCount();};
+    document.getElementById('dMinus').onclick=()=>{act.glasses=Math.max(0,act.glasses-1);save();renderCount();};
+    document.getElementById('dDate').onchange=e=>{act.date=e.target.value;save();};
+    document.getElementById('dEnd').onclick=()=>{
+      if(act.glasses===0){S.sessions=S.sessions.filter(s=>s!==act);}
+      else{act.end=Date.now();}
+      save();renderCount();
+    };
+  }else{
+    card.classList.remove('session-live');
+    const todayGlasses=drinkByDate()[t]||0;
+    body.innerHTML=`
+      <div><span class="bignum">${todayGlasses}</span><span class="unit">杯</span></div>
+      <div class="sub">今日の合計</div>
+      <button class="startbtn" id="dStart">🍶 飲み会をスタート</button>`;
+    document.getElementById('dStart').onclick=()=>{
+      S.sessions.push({id:newId(),date:today(),glasses:0,start:Date.now(),end:null});
+      save();renderCount();
+    };
+  }
+}
+function weekCigTotal(){
+  const mon=mondayOf(new Date());let sum=0;
+  for(let i=0;i<7;i++)sum+=cigCount(ymd(addDays(mon,i)));
+  return sum;
+}
+document.getElementById('cigPlus').onclick=()=>{cigAdd(today(),1);renderCount();};
+document.getElementById('cigMinus').onclick=()=>{cigAdd(today(),-1);renderCount();};
+
+/* ---------------- GRAPH view ---------------- */
+let period='week';      // week | month | year
+let anchor=new Date();  // reference date within the shown period
+document.querySelectorAll('#segPeriod button').forEach(b=>b.onclick=()=>{
+  period=b.dataset.p;anchor=new Date();
+  document.querySelectorAll('#segPeriod button').forEach(x=>x.classList.toggle('on',x===b));
+  renderGraph();
+});
+document.getElementById('navPrev').onclick=()=>{shiftAnchor(-1);renderGraph();};
+document.getElementById('navNext').onclick=()=>{shiftAnchor(1);renderGraph();};
+function shiftAnchor(dir){
+  if(period==='week')anchor=addDays(anchor,7*dir);
+  else if(period==='month')anchor=new Date(anchor.getFullYear(),anchor.getMonth()+dir,1);
+  else anchor=new Date(anchor.getFullYear()+dir,anchor.getMonth(),1);
+}
+
+// returns {label, buckets:[{lab,cig,drink}], next-disabled}
+function buildBuckets(ref,per){
+  const cigs=S.cigs, drinks=drinkByDate();
+  let label,buckets=[];
+  if(per==='week'){
+    const mon=mondayOf(ref);
+    label=`${mon.getFullYear()}年 ${fmtMD(mon)}〜${fmtMD(addDays(mon,6))}`;
+    for(let i=0;i<7;i++){const d=addDays(mon,i),k=ymd(d);
+      buckets.push({lab:WD[i],cig:cigs[k]||0,drink:drinks[k]||0});}
+  }else if(per==='month'){
+    const y=ref.getFullYear(),m=ref.getMonth();
+    label=`${y}年 ${m+1}月`;
+    const days=new Date(y,m+1,0).getDate();
+    for(let i=1;i<=days;i++){const k=ymd(new Date(y,m,i));
+      buckets.push({lab:(i%5===0||i===1)?String(i):'',cig:cigs[k]||0,drink:drinks[k]||0});}
+  }else{
+    const y=ref.getFullYear();
+    label=`${y}年`;
+    const cM=Array(12).fill(0),dM=Array(12).fill(0);
+    for(const k in cigs){if(k.startsWith(y+'-'))cM[+k.slice(5,7)-1]+=cigs[k];}
+    for(const k in drinks){if(k.startsWith(y+'-'))dM[+k.slice(5,7)-1]+=drinks[k];}
+    for(let i=0;i<12;i++)buckets.push({lab:(i+1)+'月',cig:cM[i],drink:dM[i]});
+  }
+  return {label,buckets};
+}
+function fmtMD(d){return `${d.getMonth()+1}/${d.getDate()}`;}
+function prevRef(ref,per){
+  if(per==='week')return addDays(ref,-7);
+  if(per==='month')return new Date(ref.getFullYear(),ref.getMonth()-1,1);
+  return new Date(ref.getFullYear()-1,ref.getMonth(),1);
+}
+
+function renderGraph(){
+  const {label,buckets}=buildBuckets(anchor,period);
+  document.getElementById('periodLabel').textContent=label;
+  const prev=buildBuckets(prevRef(anchor,period),period).buckets;
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const cigNow=sum(buckets.map(b=>b.cig)), cigPrev=sum(prev.map(b=>b.cig));
+  const drNow=sum(buckets.map(b=>b.drink)), drPrev=sum(prev.map(b=>b.drink));
+  document.getElementById('chartCig').innerHTML=chartHtml('タバコ','cig','var(--cig)',buckets.map(b=>({lab:b.lab,v:b.cig})),cigNow,cigPrev,'本');
+  document.getElementById('chartDrink').innerHTML=chartHtml('お酒','drink','var(--drink)',buckets.map(b=>({lab:b.lab,v:b.drink})),drNow,drPrev,'杯');
+}
+function deltaHtml(now,prev){
+  const d=now-prev;
+  if(prev===0&&now===0)return '';
+  let cls='flat',arrow='→';
+  if(d>0){cls='up';arrow='▲';}else if(d<0){cls='down';arrow='▼';}
+  return `<span class="delta ${cls}">${arrow}${Math.abs(d)}</span>`;
+}
+function chartHtml(name,dot,color,data,now,prev,unit){
+  const max=Math.max(1,...data.map(d=>d.v));
+  const W=100,H=48,n=data.length,gap=n>15?1:2;
+  const bw=(W-gap*(n-1))/n;
+  let bars='',labs='';
+  data.forEach((d,i)=>{
+    const h=d.v===0?0.8:(d.v/max)*H;
+    const x=i*(bw+gap);
+    bars+=`<rect x="${x.toFixed(2)}" y="${(H-h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}" rx="${Math.min(bw/2.5,1.4).toFixed(2)}" fill="${d.v===0?'var(--line)':color}"/>`;
+    if(d.lab)labs+=`<span style="flex:1;text-align:center">${d.lab}</span>`;
+    else labs+=`<span style="flex:1"></span>`;
+  });
+  const hasData=data.some(d=>d.v>0);
+  return `
+    <div class="chart-head">
+      <div class="name"><span class="dot ${dot}"></span>${name}${deltaHtml(now,prev)}</div>
+      <div class="tot">合計 <b>${now}</b> ${unit}</div>
+    </div>
+    ${hasData?`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:120px">${bars}</svg>
+    <div style="display:flex;font-size:10px;color:var(--muted);margin-top:4px">${labs}</div>`
+    :`<div class="empty">まだ記録がありません</div>`}`;
+}
+
+/* ---------------- HISTORY / DATA view ---------------- */
+function renderHistory(){
+  // sessions
+  const sl=document.getElementById('sessionList');
+  const sessions=[...S.sessions].sort((a,b)=>(b.start||0)-(a.start||0));
+  if(sessions.length===0){sl.innerHTML='<div class="empty">記録なし</div>';}
+  else{
+    sl.innerHTML=sessions.map(s=>{
+      const live=s.end==null?' ・進行中':'';
+      return `<div class="list-row" data-id="${s.id}">
+        <div class="grow">
+          <div class="d1">${s.glasses} 杯</div>
+          <div class="d2"><input type="date" value="${s.date}" data-role="sdate" style="padding:4px 6px;font-size:13px">${live}</div>
+        </div>
+        <button class="del" data-role="sdel">削除</button>
+      </div>`;
+    }).join('');
+    sl.querySelectorAll('.list-row').forEach(row=>{
+      const id=row.dataset.id, s=S.sessions.find(x=>x.id===id);
+      row.querySelector('[data-role=sdate]').onchange=e=>{s.date=e.target.value;save();};
+      row.querySelector('[data-role=sdel]').onclick=()=>{if(confirm('この飲み会を削除しますか？')){S.sessions=S.sessions.filter(x=>x.id!==id);save();renderHistory();}};
+    });
+  }
+  // cigs last 14 days
+  const cl=document.getElementById('cigList');
+  let rows='';
+  for(let i=0;i<14;i++){
+    const d=addDays(new Date(),-i),k=ymd(d);
+    const c=cigCount(k);
+    rows+=`<div class="list-row">
+      <div class="grow"><div class="d1">${d.getMonth()+1}/${d.getDate()} (${WD[(d.getDay()+6)%7]})</div>
+      <div class="d2">${i===0?'今日':i===1?'昨日':''}</div></div>
+      <div class="stepper">
+        <button data-k="${k}" data-n="-1">−</button>
+        <div class="v" id="cv-${k}">${c}</div>
+        <button data-k="${k}" data-n="1">＋</button>
+      </div></div>`;
+  }
+  cl.innerHTML=rows;
+  cl.querySelectorAll('.stepper button').forEach(b=>b.onclick=()=>{
+    cigAdd(b.dataset.k,+b.dataset.n);
+    document.getElementById('cv-'+b.dataset.k).textContent=cigCount(b.dataset.k);
+  });
+}
+
+/* data buttons */
+document.getElementById('btnExport').onclick=()=>{
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`tracker-backup-${today()}.json`;
+  a.click();URL.revokeObjectURL(a.href);
+};
+document.getElementById('btnImport').onclick=()=>document.getElementById('fileImport').click();
+document.getElementById('fileImport').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);
+    if(!d||typeof d!=='object')throw 0;
+    S=Object.assign({},DEF,d);save();alert('読み込みました');render();
+  }catch(_){alert('ファイルを読み込めませんでした');}};
+  r.readAsText(f);
+};
+document.getElementById('btnReset').onclick=()=>{
+  if(confirm('すべての記録を消去します。よろしいですか？')){S=JSON.parse(JSON.stringify(DEF));save();render();}
+};
+
+/* ---------------- render dispatcher ---------------- */
+function render(){
+  const now=new Date();
+  document.getElementById('hdrDate').textContent=`${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} (${WD[(now.getDay()+6)%7]})`;
+  if(current==='count')renderCount();
+  else if(current==='graph')renderGraph();
+  else renderHistory();
+}
+render();
+
+/* ---------------- service worker ---------------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
