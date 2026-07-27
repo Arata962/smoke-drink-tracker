@@ -181,8 +181,18 @@
     <!-- ============ HISTORY / DATA ============ -->
     <section id="view-history" class="view">
       <h2 class="sec">飲み会の記録</h2>
+      <button class="databtn" id="btnAddSession">＋ 過去の飲み会を追加</button>
       <div id="sessionList"></div>
-      <h2 class="sec">タバコ（直近14日）</h2>
+      <h2 class="sec">タバコ</h2>
+      <div class="list-row">
+        <div class="grow"><div class="d1">日付を選んで追加</div><div class="d2">14日より前もOK</div></div>
+        <input type="date" id="cigPickDate">
+        <div class="stepper">
+          <button id="cigPickMinus">−</button>
+          <div class="v" id="cigPickVal">0</div>
+          <button id="cigPickPlus">＋</button>
+        </div>
+      </div>
       <div id="cigList"></div>
       <h2 class="sec">データ</h2>
       <button class="databtn" id="btnExport">バックアップを書き出す（JSON）</button>
@@ -380,29 +390,52 @@ function chartHtml(name,dot,color,data,now,prev,unit){
 }
 
 /* ---------------- HISTORY / DATA view ---------------- */
+let cigPick=null;  // date string for the "pick a date" cig adder
 function renderHistory(){
-  // sessions
+  // ---- sessions ----
   const sl=document.getElementById('sessionList');
   const sessions=[...S.sessions].sort((a,b)=>(b.start||0)-(a.start||0));
-  if(sessions.length===0){sl.innerHTML='<div class="empty">記録なし</div>';}
+  if(sessions.length===0){sl.innerHTML='<div class="empty" style="padding:20px 0">記録なし</div>';}
   else{
     sl.innerHTML=sessions.map(s=>{
-      const live=s.end==null?' ・進行中':'';
-      return `<div class="list-row" data-id="${s.id}">
-        <div class="grow">
-          <div class="d1">${s.glasses} 杯</div>
-          <div class="d2"><input type="date" value="${s.date}" data-role="sdate" style="padding:4px 6px;font-size:13px">${live}</div>
+      const live=s.end==null?'<span class="live-tag" style="font-size:11px;padding:2px 8px"><span class="blink"></span>進行中</span>':'';
+      return `<div class="list-row" style="flex-direction:column;align-items:stretch;gap:12px" data-id="${s.id}">
+        <div style="display:flex;align-items:center;gap:10px">
+          <input type="date" value="${s.date}" data-role="sdate" style="flex:1">
+          ${live}
+          <button class="del" data-role="sdel">削除</button>
         </div>
-        <button class="del" data-role="sdel">削除</button>
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="d2">杯数</span>
+          <div class="stepper">
+            <button data-role="sminus">−</button>
+            <div class="v" data-role="sval">${s.glasses}</div>
+            <button data-role="splus">＋</button>
+          </div>
+        </div>
       </div>`;
     }).join('');
     sl.querySelectorAll('.list-row').forEach(row=>{
       const id=row.dataset.id, s=S.sessions.find(x=>x.id===id);
+      const val=row.querySelector('[data-role=sval]');
       row.querySelector('[data-role=sdate]').onchange=e=>{s.date=e.target.value;save();};
+      row.querySelector('[data-role=sminus]').onclick=()=>{s.glasses=Math.max(0,s.glasses-1);val.textContent=s.glasses;save();};
+      row.querySelector('[data-role=splus]').onclick=()=>{s.glasses++;val.textContent=s.glasses;save();};
       row.querySelector('[data-role=sdel]').onclick=()=>{if(confirm('この飲み会を削除しますか？')){S.sessions=S.sessions.filter(x=>x.id!==id);save();renderHistory();}};
     });
   }
-  // cigs last 14 days
+
+  // ---- cig: pick-a-date adder ----
+  if(!cigPick)cigPick=today();
+  const pd=document.getElementById('cigPickDate');
+  pd.value=cigPick;
+  const pv=document.getElementById('cigPickVal');
+  pv.textContent=cigCount(cigPick);
+  pd.onchange=e=>{cigPick=e.target.value;pv.textContent=cigCount(cigPick);syncCigRow(cigPick);};
+  document.getElementById('cigPickMinus').onclick=()=>{cigAdd(cigPick,-1);pv.textContent=cigCount(cigPick);syncCigRow(cigPick);};
+  document.getElementById('cigPickPlus').onclick=()=>{cigAdd(cigPick,1);pv.textContent=cigCount(cigPick);syncCigRow(cigPick);};
+
+  // ---- cig: last 14 days ----
   const cl=document.getElementById('cigList');
   let rows='';
   for(let i=0;i<14;i++){
@@ -420,9 +453,19 @@ function renderHistory(){
   cl.innerHTML=rows;
   cl.querySelectorAll('.stepper button').forEach(b=>b.onclick=()=>{
     cigAdd(b.dataset.k,+b.dataset.n);
-    document.getElementById('cv-'+b.dataset.k).textContent=cigCount(b.dataset.k);
+    syncCigRow(b.dataset.k);
+    if(b.dataset.k===cigPick)pv.textContent=cigCount(cigPick);
   });
 }
+// keep the 14-day row and picker in sync when the same date is edited from either place
+function syncCigRow(k){const el=document.getElementById('cv-'+k);if(el)el.textContent=cigCount(k);}
+
+/* add a past drinking session (already ended, so it won't hijack the count screen) */
+document.getElementById('btnAddSession').onclick=()=>{
+  const now=Date.now();
+  S.sessions.push({id:newId(),date:today(),glasses:1,start:now,end:now});
+  save();renderHistory();
+};
 
 /* data buttons */
 document.getElementById('btnExport').onclick=()=>{
